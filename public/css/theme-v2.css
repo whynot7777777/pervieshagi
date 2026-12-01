@@ -1,0 +1,299 @@
+
+/* ============================================================
+   ПЕРВЫЙ ОПЫТ — ДИЗАЙН-СИСТЕМА V2
+   Фирменный стиль по макету: фиолетовые градиенты, "лестница",
+   тёмная/светлая темы, плавные анимации.
+   Подключается ПОСЛЕ основного style.css (переопределяет тему).
+   ============================================================ */
+
+:root{
+  --font-display:'Montserrat','Inter','Golos Text',system-ui,sans-serif;
+  --violet-300:#B9AFFF;
+  --violet-400:#9D8FFF;
+  --violet-500:#837DFF;
+  --violet-600:#6E4BFF;
+  --violet-700:#5930F5;
+  --accent:#6E4BFF;
+  --accent-2:#837DFF;
+  --accent-deep:#8A38F5;
+  --grad:linear-gradient(120deg,#8A38F5 0%,#6E4BFF 45%,#837DFF 100%);
+  --grad-soft:linear-gradient(120deg,rgba(138,56,245,.16),rgba(131,125,255,.16));
+  --r-lg:26px;
+  --r-md:18px;
+  --r-pill:999px;
+  --tr:.28s cubic-bezier(.2,.7,.3,1.1);
+  --ease-spring:cubic-bezier(.34,1.56,.64,1);
+}
+
+/* ---------- Тёмная тема (по умолчанию) ---------- */
+html[data-theme="dark"]{
+  --bg:#0B0B10;
+  --bg-2:#101018;
+  --surface:#15151F;
+  --surface-2:#1B1B28;
+  --border:rgba(131,125,255,.16);
+  --border-strong:rgba(131,125,255,.32);
+  --text:#F3F2FA;
+  --muted:#A5A3BC;
+  --shadow:0 18px 50px -12px rgba(0,0,0,.55);
+  --glow:0 10px 40px -8px rgba(110,75,255,.55);
+  --header-bg:rgba(11,11,16,.72);
+  color-scheme:dark;
+}
+/* ---------- Светлая тема ---------- */
+html[data-theme="light"]{
+  --bg:#F3F4FB;
+  --bg-2:#FFFFFF;
+  --surface:#FFFFFF;
+  --surface-2:#F6F6FD;
+  --border:rgba(89,48,245,.14);
+  --border-strong:rgba(89,48,245,.30);
+  --text:#17142B;
+  --muted:#5F5B78;
+  --shadow:0 18px 45px -18px rgba(53,32,138,.22);
+  --glow:0 12px 34px -10px rgba(110,75,255,.40);
+  --header-bg:rgba(243,244,251,.78);
+  color-scheme:light;
+}
+
+html{scroll-behavior:smooth}
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:var(--font-display);
+  -webkit-font-smoothing:antialiased;
+}
+/* Мягкое свечение фона */
+body::before{
+  content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:
+    radial-gradient(720px 420px at 85% -5%, rgba(131,125,255,.14), transparent 60%),
+    radial-gradient(680px 420px at 8% 12%, rgba(138,56,245,.12), transparent 60%);
+}
+html[data-theme="light"] body::before{
+  background:
+    radial-gradient(720px 420px at 85% -5%, rgba(131,125,255,.20), transparent 60%),
+    radial-gradient(680px 420px at 8% 12%, rgba(138,56,245,.14), transparent 60%);
+}
+.wrap{max-width:1180px}
+
+/* ======================= ШАПКА ======================= */
+.site-header{
+  position:sticky;top:0;z-index:100;
+  background:var(--header-bg);
+  backdrop-filter:blur(16px) saturate(1.4);
+  -webkit-backdrop-filter:blur(16px) saturate(1.4);
+  border-bottom:1px solid var(--border);
+  transition:background var(--tr);
+}
+.site-header .logo{
+  font-weight:900;letter-spacing:.2px;font-size:1.15rem;
+  background:var(--grad);-webkit-background-clip:text;background-clip:text;
+  -webkit-text-fill-color:transparent;color:transparent;
+}
+.site-header nav{display:flex;align-items:center;gap:14px}
+.site-header .links a,
+.site-header .nav-disclosure{
+  border:1px solid transparent;border-radius:var(--r-pill);
+  padding:8px 16px;font-weight:600;color:var(--muted);
+  transition:all var(--tr);
+}
+.site-header .links a:hover,
+.site-header .nav-disclosure:hover{
+  color:var(--text);border-color:var(--border-strong);
+  background:var(--grad-soft);
+  transform:translateY(-1px);
+}
+.site-header .nav-dropdown{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--r-md);box-shadow:var(--shadow);
+  animation:dropdown-in .22s var(--ease-spring);
+}
+@keyframes dropdown-in{from{opacity:0;transform:translateY(-8px) scale(.98)}to{opacity:1;transform:none}}
+.nav-dropdown a{border-radius:12px}
+.nav-dropdown a:hover{background:var(--grad-soft)}
+
+/* Переключатель темы */
+.theme{
+  width:38px;height:38px;border-radius:50%;
+  border:1px solid var(--border);background:var(--surface);
+  display:grid;place-items:center;color:var(--muted);
+  transition:all var(--tr);cursor:pointer;
+}
+.theme:hover{color:var(--text);border-color:var(--border-strong);transform:rotate(15deg) scale(1.05)}
+
+/* ======================= КНОПКИ ======================= */
+.btn{
+  border-radius:var(--r-pill)!important;
+  border:1px solid var(--border-strong)!important;
+  background:var(--surface);color:var(--text);
+  font-weight:700;padding:12px 24px;
+  transition:transform var(--tr),box-shadow var(--tr),background var(--tr),border-color var(--tr);
+  position:relative;overflow:hidden;
+}
+.btn:hover{transform:translateY(-2px);box-shadow:var(--shadow);border-color:var(--accent-2)}
+.btn.primary{
+  background:var(--grad)!important;border:none!important;color:#fff!important;
+  box-shadow:var(--glow);
+}
+.btn.primary::after{
+  content:"";position:absolute;top:0;left:-80%;width:50%;height:100%;
+  background:linear-gradient(100deg,transparent,rgba(255,255,255,.45),transparent);
+  transform:skewX(-20deg);transition:left .6s ease;
+}
+.btn.primary:hover{transform:translateY(-2px) scale(1.02);box-shadow:0 16px 44px -8px rgba(110,75,255,.7)}
+.btn.primary:hover::after{left:130%}
+.btn.primary:active{transform:translateY(0) scale(.98)}
+.btn.sm{padding:9px 18px;font-size:.9rem}
+
+/* ======================= ГЕРОЙ / ЗАГОЛОВКИ ======================= */
+.eyebrow{
+  display:inline-flex;align-items:center;gap:8px;
+  color:var(--accent-2);font-weight:800;letter-spacing:.12em;
+  text-transform:uppercase;font-size:.74rem;
+}
+.eyebrow::before{content:"";width:26px;height:2px;background:var(--grad);border-radius:2px}
+h1,h2,h3{font-weight:900;letter-spacing:-.02em}
+.hx-title,.hero h1{font-size:clamp(2.2rem,5.2vw,3.8rem);line-height:1.06}
+.hx-mark, .hero h1 mark, .hero h1 .hx-mark{
+  background:var(--grad);-webkit-background-clip:text;background-clip:text;
+  -webkit-text-fill-color:transparent;color:transparent;
+}
+/* Печатающийся ротатор (если используется) */
+.rot{border-bottom:3px solid transparent;border-image:var(--grad) 1}
+
+/* ======================= КАРТОЧКИ ======================= */
+.card,.guide-step,.panel,.stat,.auth .panel{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:var(--r-lg);
+  box-shadow:var(--shadow);
+  transition:transform var(--tr),box-shadow var(--tr),border-color var(--tr);
+}
+.card:hover,.guide-step:hover,.stat:hover{
+  transform:translateY(-5px);
+  border-color:var(--border-strong);
+  box-shadow:var(--glow);
+}
+/* иконки-шаги */
+.guide-icon{
+  width:52px;height:52px;border-radius:16px;display:grid;place-items:center;
+  background:var(--grad);color:#fff;font-size:1.4rem;
+  box-shadow:var(--glow);
+  transition:transform var(--tr);
+}
+.guide-step:hover .guide-icon{transform:rotate(-8deg) scale(1.08)}
+.guide-num{
+  font-weight:900;color:transparent;
+  background:var(--grad);-webkit-background-clip:text;background-clip:text;
+  font-size:2rem;
+}
+
+/* ======================= ФОРМЫ ======================= */
+.field span{font-weight:700;font-size:.85rem;color:var(--muted);letter-spacing:.04em}
+.field input,.field select,.field textarea{
+  background:var(--surface-2)!important;
+  border:1px solid var(--border)!important;
+  border-radius:14px!important;color:var(--text)!important;
+  padding:12px 16px;transition:all var(--tr);
+}
+.field input:focus,.field select:focus,.field textarea:focus{
+  border-color:var(--accent-2)!important;
+  box-shadow:0 0 0 4px rgba(131,125,255,.18)!important;
+  outline:none;
+}
+
+/* ======================= ПОЯВЛЕНИЕ ПРИ СКРОЛЛЕ ======================= */
+.reveal{opacity:0;transform:translateY(26px)}
+.reveal.in{
+  opacity:1;transform:none;
+  transition:opacity .7s ease var(--d,0s),transform .7s var(--ease-spring) var(--d,0s);
+}
+html.no-js .reveal{opacity:1;transform:none}
+
+/* ======================= ЛЕСТНИЦА (фирменный мотив) ======================= */
+.stairs{position:relative;pointer-events:none}
+.stairs svg{width:100%;height:auto;display:block;filter:drop-shadow(0 18px 40px rgba(110,75,255,.35))}
+.stairs .step{animation:step-rise .9s var(--ease-spring) both;animation-delay:var(--d,0s)}
+@keyframes step-rise{from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:none}}
+.stairs .shine{
+  position:absolute;inset:0;
+  background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.25) 50%,transparent 70%);
+  mix-blend-mode:overlay;transform:translateX(-100%);
+  animation:shine-move 4.5s ease-in-out infinite;
+}
+@keyframes shine-move{0%,55%{transform:translateX(-100%)}90%,100%{transform:translateX(100%)}}
+
+/* Плавающие стикеры в hero */
+.stk{
+  display:inline-block;padding:8px 16px;border-radius:var(--r-pill);
+  background:var(--surface);border:1px solid var(--border-strong);
+  font-weight:700;font-size:.82rem;box-shadow:var(--shadow);
+  transform:rotate(var(--r,0deg));
+  animation:float-y 5s ease-in-out infinite;
+}
+@keyframes float-y{0%,100%{translate:0 0}50%{translate:0 -10px}}
+
+/* ======================= ПОДВАЛ (фирменный фиолетовый) ======================= */
+.site-footer{
+  margin-top:90px;
+  background:linear-gradient(180deg,#7A2BEF 0%,#5B17D6 60%,#4A10B8 100%);
+  color:#fff;position:relative;overflow:hidden;
+}
+.site-footer::before{
+  content:"";position:absolute;top:-80px;right:-60px;width:380px;height:380px;
+  background:radial-gradient(circle,rgba(255,255,255,.16),transparent 65%);
+  pointer-events:none;
+}
+.site-footer .logo{color:#fff;font-weight:900;font-size:1.3rem}
+.site-footer h3{color:#fff;font-weight:800;font-size:.95rem;margin-bottom:14px}
+.site-footer a{color:rgba(255,255,255,.82);transition:all var(--tr)}
+.site-footer a:hover{color:#fff;padding-left:6px}
+.footer-bottom{
+  border-top:1px solid rgba(255,255,255,.25);
+  color:rgba(255,255,255,.75);
+}
+.back-top{border:1px solid rgba(255,255,255,.4);border-radius:var(--r-pill);padding:8px 18px!important}
+.back-top:hover{background:rgba(255,255,255,.14)}
+
+/* ======================= РАЗНОЕ ======================= */
+.progress{
+  position:fixed;top:0;left:0;height:3px;width:0;z-index:200;
+  background:var(--grad);box-shadow:0 0 12px rgba(131,125,255,.8);
+  transition:width .1s linear;
+}
+.muted{color:var(--muted)}
+.text-link{
+  color:var(--accent-2);font-weight:700;
+  background:linear-gradient(var(--accent-2),var(--accent-2)) left bottom/0% 2px no-repeat;
+  transition:background-size var(--tr);padding-bottom:2px;
+}
+.text-link:hover{background-size:100% 2px}
+
+/* Статистика */
+.stat b{
+  font-size:2.4rem;font-weight:900;
+  background:var(--grad);-webkit-background-clip:text;background-clip:text;
+  -webkit-text-fill-color:transparent;color:transparent;
+}
+
+/* Вакансии/партнёры: карточки списка */
+#home-vacancies-list .card,#home-partners-list .card,.vacancy-card,.partner-card{
+  border-radius:var(--r-md);
+}
+.badge,[class*="badge"]{
+  border-radius:var(--r-pill)!important;font-weight:700;
+}
+
+/* ======================= АКТИВНЫЕ СОСТОЯНИЯ / СКРОЛЛБАР ======================= */
+::selection{background:rgba(131,125,255,.35)}
+::-webkit-scrollbar{width:10px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:linear-gradient(var(--accent),var(--accent-deep));border-radius:8px}
+
+/* ======================= REDUCED MOTION ======================= */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+  .reveal{opacity:1;transform:none}
+  html{scroll-behavior:auto}
+}

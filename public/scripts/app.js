@@ -37,7 +37,7 @@
             body: o.body ? JSON.stringify(o.body) : undefined
         });
         const d = await r.json().catch(() => ({}));
-        if (r.status === 401 && role()) { localStorage.removeItem('role'); if (d.error && d.error !== 'Требуется вход') sessionStorage.setItem('flash', d.error); if (!['home', 'vacancies', 'partners', 'help', 'vacancy', 'company-profile'].includes(page)) location.href = '/pages/login.html'; }
+        if (r.status === 401 && role() && page !== 'login' && d.code !== '2fa_required') { localStorage.removeItem('role'); if (d.error && d.error !== 'Требуется вход') sessionStorage.setItem('flash', d.error); if (!['home', 'vacancies', 'partners', 'help', 'vacancy', 'company-profile'].includes(page)) location.href = '/pages/login.html'; }
         if (!r.ok) { const e = new Error(d.error || (r.status === 404 || r.status === 405 ? 'Сервер не знает этого запроса — замените файлы в server/ и перезапустите сервер' : 'Что-то пошло не так')); e.code = d.code; throw e; }
         return d;
     }
@@ -430,12 +430,36 @@
             af.addEventListener('submit', async e => {
                 e.preventDefault();
                 const btn = af.querySelector('button.btn'); btn.disabled = true;
-                try {
-                    const d = await api(af.dataset.url, { method: 'POST', body: Object.fromEntries(new FormData(af)) });
+                const credentials = Object.fromEntries(new FormData(af));
+                const finishLogin = d => {
                     localStorage.setItem('role', d.role);
                     if (typeof d.codeSent === 'boolean') sessionStorage.setItem('verificationDelivery', d.codeSent ? 'sent' : 'failed');
                     location.href = d.verified ? afterAuth() : '/pages/verify.html';
-                } catch (err) { fail(err); btn.disabled = false; }
+                };
+                try {
+                    let d;
+                    try {
+                        d = await api(af.dataset.url, { method: 'POST', body: credentials });
+                    } catch (err) {
+                        if (err.code !== '2fa_required') throw err;
+                        const totp = prompt('Введите шестизначный код 2FA администратора:');
+                        if (totp === null) {
+                            btn.disabled = false;
+                            return;
+                        }
+                        if (!/^[0-9]{6}$/.test(totp.trim())) {
+                            throw new Error('Код 2FA должен содержать 6 цифр');
+                        }
+                        d = await api(af.dataset.url, {
+                            method: 'POST',
+                            body: { ...credentials, totp: totp.trim() }
+                        });
+                    }
+                    finishLogin(d);
+                } catch (err) {
+                    fail(err);
+                    btn.disabled = false;
+                }
             });
         }
 
@@ -705,11 +729,47 @@
             root.querySelector('[data-retry]')?.addEventListener('click', retry);
         };
         const facts = rows => `<dl class="entity-facts">${rows.filter(([, v]) => v != null && String(v).trim()).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`;
+        const setPageMeta = (title, description, id) => {
+            document.title = title;
+            const cleanDescription = String(description || '')
+                .replace(/<[^>]*>/g, ' ')
+                .replace(/\s+/g, ' ')
+                .trim()
+                .slice(0, 160) || 'Возможности для студентов и начинающих специалистов на платформе «Первый опыт».';
+
+            const setMeta = (selector, property, value, create) => {
+                let el = document.head.querySelector(selector);
+                if (!el) {
+                    el = document.createElement('meta');
+                    create(el);
+                    document.head.appendChild(el);
+                }
+                el.setAttribute(property, value);
+            };
+
+            const canonical = new URL(location.pathname, location.origin);
+            canonical.searchParams.set('id', String(id));
+            canonical.hash = '';
+
+            const canonicalLink = document.head.querySelector('link[rel="canonical"]') ||
+                document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'canonical' }));
+            canonicalLink.href = canonical.href;
+
+            setMeta('meta[name="description"]', 'content', cleanDescription, el => el.name = 'description');
+            setMeta('meta[property="og:title"]', 'content', title, el => el.setAttribute('property', 'og:title'));
+            setMeta('meta[property="og:description"]', 'content', cleanDescription, el => el.setAttribute('property', 'og:description'));
+            setMeta('meta[property="og:url"]', 'content', canonical.href, el => el.setAttribute('property', 'og:url'));
+            setMeta('meta[property="og:type"]', 'content', 'website', el => el.setAttribute('property', 'og:type'));
+        };
         async function loadVacancy() {
             detailRoot.setAttribute('aria-busy', 'true');
             try {
                 const v = await api((me ? '/api/vacancies/' : '/api/public/vacancies/') + entityId);
-                document.title = `${v.title} — Первый опыт`;
+                setPageMeta(
+                    `${v.title} — Первый опыт`,
+                    [v.description, v.city, v.category].filter(Boolean).join(' · '),
+                    v.id
+                );
                 const isStudent = me?.role === 'student', active = v.is_active !== false;
                 const action = !me ? '<button class="btn primary" id="vacancy-apply">Откликнуться</button>' : isStudent ? `<button class="btn ${v.applied || !active ? '' : 'primary'}" id="vacancy-apply" ${v.applied || !active ? 'disabled' : ''}>${v.applied ? 'Отклик отправлен' : !active ? 'Вакансия закрыта' : 'Откликнуться'}</button>` : '<p class="muted">Откликнуться можно с аккаунта студента.</p>';
                 detailRoot.innerHTML = `<a class="back-link" href="/pages/vacancies.html">← Все вакансии</a>
@@ -747,7 +807,11 @@
             profileRoot.setAttribute('aria-busy', 'true');
             try {
                 const d = await api('/api/public/companies/' + entityId), c = d.company;
-                document.title = `${c.name} — Первый опыт`;
+                setPageMeta(
+                    `${c.name} — Первый опыт`,
+                    [c.description, c.industry, c.city].filter(Boolean).join(' · '),
+                    entityId
+                );
                 const website = c.website && safeWebsite(c.website);
                 profileRoot.innerHTML = `<a class="back-link" href="/pages/vacancies.html">← Все вакансии</a><div class="entity-heading"><span class="eyebrow">Компания на платформе</span><h1>${esc(c.name)}</h1><p class="entity-subtitle">${[c.industry, c.city].filter(Boolean).map(esc).join(' · ')}</p></div>
           <div class="company-summary card"><h2>О компании</h2><div class="prose">${esc(c.description || 'Компания пока не добавила описание.')}</div>${website ? `<a class="text-link external-link" href="${esc(website)}" target="_blank" rel="noopener noreferrer">Сайт компании  </a>` : ''}</div>
@@ -1088,8 +1152,9 @@
             async function overview() {
                 const d = await api('/api/dashboard'), s = d.stats;
                 $('#aov').innerHTML = `<div class="dash" style="margin-top:0"><div class="stats4">${statc(s.users, 'Пользователей', .05, '#users', '')}${statc(s.students, 'Студентов', .1, '#users', 'student')}${statc(s.companies, 'Компаний', .15, '#users', 'company')}${statc(s.unverified, 'Не подтвердили email', .2, '#users', 'unverified')}
-          ${statc(s.vacancies, 'Вакансий', .25, '#vacancies')}${statc(s.applications, 'Откликов и приглашений', .3, '#vacancies')}${statc(s.pending, 'Компаний на одобрении', .35, '#users', 'pending')}${statc(s.tickets, 'Открытых обращений', .4, '#support')}</div>
-          <div class="card rise" style="--d:.45s"><h4>Регистрации за 14 дней</h4>${bars(d.series)}</div></div>`;
+          ${statc(s.vacancies, 'Вакансий', .25, '#vacancies')}${statc(s.applications, 'Откликов и приглашений', .3, '#vacancies')}${statc(s.pending, 'Компаний на одобрении', .35, '#users', 'pending')}${statc(s.tickets, 'Открытых обращений', .4, '#support')}${statc(s.dau, 'Активных сегодня', .45, '#users')}</div>
+          <div class="card rise" style="--d:.5s"><h4>Регистрации за 14 дней</h4>${bars(d.series)}</div>
+          <div class="card rise" style="--d:.55s"><h4>Активные пользователи за 14 дней</h4>${bars(d.dau_series)}</div></div>`;
                 watchCounts($('#aov'));
             }
             async function users() {

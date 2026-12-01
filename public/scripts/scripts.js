@@ -15,14 +15,14 @@
         event.preventDefault();
         window.location.assign(destination.href);
     }, true);
-    const DEF = { mode: 'dark', palette: 'mono', halftone: true, density: 1, speed: 1, glow: 1, grain: true, radius: 20, font: 1, motion: true, respectOS: false };
+    const DEF = { mode: 'dark', motion: true };
     let S = { ...DEF };
     try {
         const legacy = JSON.parse(localStorage.getItem('settings') || 'null');
         const savedTheme = localStorage.getItem('theme') || (legacy && legacy.mode);
         if (savedTheme === 'light' || savedTheme === 'dark') S.mode = savedTheme;
     } catch { }
-    const osReduce = () => !!S.respectOS && reducedMotion.matches;
+    const osReduce = () => reducedMotion.matches;
     const save = () => { try { localStorage.setItem('theme', S.mode); } catch { } };
     function apply() {
         const dark = S.mode === 'dark';
@@ -33,7 +33,7 @@
         root.style.setProperty('--gk', '1');
         root.style.setProperty('--r', '20px');
         root.style.setProperty('--fs', '1');
-        root.style.setProperty('--grain', '');
+        root.style.setProperty('--grain', '0');
         const toggle = document.getElementById('theme');
         if (toggle) {
             toggle.setAttribute('aria-label', dark ? 'Переключить на светлую тему' : 'Переключить на тёмную тему');
@@ -43,12 +43,12 @@
     }
     apply();
     root.classList.remove('no-js');
-    let sync = () => { }, pc = () => { }, syncProfiles = () => { };
+    let syncProfiles = () => { };
     let tm;
-    reducedMotion.addEventListener('change', () => { apply(); pc(); syncProfiles(); });
+    reducedMotion.addEventListener('change', () => { apply(); syncProfiles(); });
     const commit = () => {
         root.classList.add('theming'); clearTimeout(tm); tm = setTimeout(() => root.classList.remove('theming'), 800);
-        apply(); save(); sync(); pc(); syncProfiles();
+        apply(); save(); syncProfiles();
     };
     const tb = document.getElementById('theme');
     if (tb) tb.onclick = () => { S.mode = S.mode === 'dark' ? 'light' : 'dark'; commit(); };
@@ -91,88 +91,25 @@
     addEventListener('scroll', () => { if (!scrollFrame) scrollFrame = requestAnimationFrame(() => { onScroll(); scrollFrame = 0; }); }, { passive: true }); onScroll();
     const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .15 });
     $$('.reveal').forEach(el => io.observe(el));
+    // Animate real list updates; initial content remains readable without JS.
+    if (!osReduce() && 'MutationObserver' in window) {
+        for (const list of $$('#home-partners-list,#home-vacancies-list,.vlist,.kanban')) {
+            new MutationObserver(records => {
+                if (osReduce() || document.hidden) return;
+                const items = records.flatMap(record => [...record.addedNodes]).filter(node => node.nodeType === 1 && node.matches('a,article,.card,.kcard,.vacancy-card'));
+                items.slice(0, 8).forEach((item, index) => {
+                    item.style.setProperty('--motion-delay', `${index * 35}ms`);
+                    item.classList.add('motion-arrival');
+                });
+            }).observe(list, { childList: true });
+        }
+    }
     document.addEventListener('pointermove', e => {
         const c = e.target.closest && e.target.closest('.card,.panel,.profile');
         if (!c) return;
         const r = c.getBoundingClientRect();
         c.style.setProperty('--mx', e.clientX - r.left + 'px'); c.style.setProperty('--my', e.clientY - r.top + 'px');
     });
-
-    // ---- анимированный полутон ----
-    const canvas = document.createElement("canvas");
-    const context = canvas.getContext("2d");
-    if (context) {
-        canvas.id = "halftone";
-        canvas.setAttribute("aria-hidden", "true");
-        document.body.prepend(canvas);
-        const home = document.body.dataset.page === "home";
-        let width, height, frame = 0, last = -Infinity;
-        let pointerX = 0, pointerY = 0, cursorX = 0, cursorY = 0;
-        const resize = () => {
-            const scale = Math.min(devicePixelRatio || 1, 1.5);
-            width = innerWidth; height = innerHeight;
-            canvas.width = Math.round(width * scale); canvas.height = Math.round(height * scale);
-            context.setTransform(scale, 0, 0, scale, 0, 0);
-        };
-        function draw(time) {
-            frame = 0;
-            if (document.hidden || !S.halftone) return;
-            const animate = S.motion && !reducedMotion.matches;
-            if (time - last >= 30) {
-                last = time;
-                cursorX += (pointerX - cursorX) * Math.min(.25, .09 * S.speed);
-                cursorY += (pointerY - cursorY) * Math.min(.25, .09 * S.speed);
-                const phase = animate ? time / 3800 : 0;
-                const gap = Math.max(5, Math.min(12, 8 / S.density));
-                context.clearRect(0, 0, width, height);
-                context.fillStyle = root.dataset.theme === "light" ? "#242323" : "#f0e9df";
-                const cursorPx = cursorX * width + width / 2, cursorPy = cursorY * height + height / 2;
-                context.beginPath();
-                for (let x = gap / 2; x < width; x += gap) {
-                    const u = x / width;
-                    // Broad animated halftone ribbon across the viewport.
-                    const edge = .22 + .78 * Math.max(0, 1 - Math.abs(u - (.5 + .18 * Math.sin(phase * .7))) / .72);
-                    const ribbon = .48 + .22 * Math.sin(u * 5.4 + phase) + .10 * Math.sin(u * 11 - phase * .6);
-                    for (let y = gap / 2; y < height; y += gap) {
-                        const distance = Math.hypot(x - cursorPx, y - cursorPy);
-                        const ripple = animate ? Math.sin(distance * .09 - time * .008) * Math.exp(-distance / 260) : 0;
-                        const offset = y / height - ribbon - (animate ? cursorY * .016 + cursorX * .01 + ripple * .012 : 0);
-            const band = Math.max(0, 1 - Math.abs(offset) / .17);
-            const echo = .45 * Math.max(0, 1 - Math.abs(offset - .24) / .085);
-            const radius = gap * (.43 + Math.max(0, ripple) * .26) * Math.max(band, echo) * Math.sqrt(edge) * (home ? 1.12 : .98);
-                        if (radius < .35) continue;
-                        context.moveTo(x + radius, y);
-                        context.arc(x, y, radius, 0, Math.PI * 2);
-                    }
-                }
-                context.fill();
-            }
-            if (animate) frame = requestAnimationFrame(draw);
-        }
-        pc = () => {
-            cancelAnimationFrame(frame);
-            last = -Infinity;
-            context.clearRect(0, 0, width, height);
-            draw(performance.now());
-        };
-        addEventListener("resize", () => { resize(); pc(); }, { passive: true });
-        addEventListener("pointermove", e => {
-            if (e.pointerType === "touch") return;
-            pointerX = e.clientX / width - .5;
-            pointerY = e.clientY / height - .5;
-        }, { passive: true });
-        document.documentElement.addEventListener("pointerleave", () => { pointerX = pointerY = 0; });
-        document.addEventListener("visibilitychange", pc);
-        if (home) {
-            const wordmark = document.createElement('div');
-            wordmark.className = 'halftone-wordmark';
-            wordmark.textContent = 'Первый опыт';
-            document.body.appendChild(wordmark);
-            setInterval(() => { wordmark.classList.remove('fly'); requestAnimationFrame(() => wordmark.classList.add('fly')); }, 180000);
-            setTimeout(() => wordmark.classList.add('fly'), 9000);
-        }
-        resize(); pc();
-    }
 
     // ---- показать/скрыть пароль ----
     const EYE = '<svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
